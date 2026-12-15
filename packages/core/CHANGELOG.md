@@ -1,5 +1,11 @@
 # @adonis-agora/context
 
+## 1.0.1
+
+### Patch Changes
+
+- [#215](https://github.com/DavideCarvalho/adonis-agora-context/pull/215) [`b2bede4`](https://github.com/DavideCarvalho/adonis-agora-context/commit/b2bede4abaac94afd4471a4634e2ebf01eda6e9d) Thanks [@DavideCarvalho](https://github.com/DavideCarvalho)! - chore(deps): refresh dependency versions within patch/minor ranges.
+
 ## 1.0.0
 
 ### Major Changes
