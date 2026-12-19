@@ -68,7 +68,7 @@ import { defineConfig } from '@adonis-agora/context'
 export default defineConfig({
   // Level 2 — population (runs at the start of every request):
   initialize: (ctx) => ({ tenantId: ctx.request.header('x-tenant-id') }),
-  // Level 4 — cross-boundary (pushed onto the singleton via Context.configure):
+  // Level 4 — cross-boundary (applied to the singleton via Context.reload):
   carrier: ['traceId', 'tenantId', 'userRef'],
 })
 ```
@@ -312,9 +312,10 @@ const myAccessor: ContextAccessor = { ...contextAccessor, userRef: () => undefin
 ```
 
 Mechanism: `CONTEXT_ACCESSOR` is a `Symbol.for` globalThis slot, not a
-container binding — the provider binds nothing (it only pushes config onto the
-singleton during `boot()`), so container swaps are no-ops. Consumers read the
-slot structurally at call time. Source: `docs/customization.mdx`
+container binding — the provider binds nothing (it registers the config source
+and applies `config/context.ts` via `Context.reload()` during `boot()`; later
+reloads swap the same singleton), so container swaps are no-ops. Consumers read
+the slot structurally at call time. Source: `docs/customization.mdx`
 ("globalThis slot, not an IoC binding" callout), `packages/core/src/accessor.ts`.
 
 ### HIGH — Assuming `Context.configure()` merges with previous config
