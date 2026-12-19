@@ -90,9 +90,102 @@ export interface ContextConfig {
  * import { defineConfig } from '@adonis-agora/context'
  * export default defineConfig({ traceHeader: 'traceparent' })
  * ```
+ *
+ * Validates the runtime shape of the config (wrong types, a non-function hook,
+ * a malformed `tenancy` or `baggage` block) with a clear error. `ContextProvider`
+ * runs it at boot and on every `Context.reload()`, so an invalid config never
+ * replaces the one that is already serving.
  */
 export function defineConfig(config: ContextConfig): ContextConfig {
+  if (!isPlainObject(config)) {
+    fail('config must be an object');
+  }
+
+  const value = config as Record<string, unknown>;
+
+  if (
+    value.traceHeader !== undefined &&
+    (typeof value.traceHeader !== 'string' || value.traceHeader.length === 0)
+  ) {
+    fail('`traceHeader` must be a non-empty string');
+  }
+
+  for (const key of ['traceId', 'initialize', 'serialize', 'deserialize'] as const) {
+    if (value[key] !== undefined && typeof value[key] !== 'function') {
+      fail(`\`${key}\` must be a function`);
+    }
+  }
+
+  if (value.enrichers !== undefined) {
+    if (!Array.isArray(value.enrichers)) {
+      fail('`enrichers` must be an array of functions');
+    }
+    value.enrichers.forEach((enricher, index) => {
+      if (typeof enricher !== 'function') {
+        fail(`\`enrichers[${index}]\` must be a function`);
+      }
+    });
+  }
+
+  if (value.carrier !== undefined) {
+    if (!Array.isArray(value.carrier)) {
+      fail('`carrier` must be an array of field names');
+    }
+    value.carrier.forEach((field, index) => {
+      if (typeof field !== 'string' || field.length === 0) {
+        fail(`\`carrier[${index}]\` must be a non-empty string`);
+      }
+    });
+  }
+
+  if (value.baggage !== undefined) {
+    if (!isPlainObject(value.baggage)) {
+      fail('`baggage` must be an object mapping fields to baggage keys');
+    }
+    for (const key of ['tenantId', 'userRef', 'tenantKind'] as const) {
+      const mapped = value.baggage[key];
+      if (mapped === undefined) {
+        continue;
+      }
+      if (mapped !== false && (typeof mapped !== 'string' || mapped.length === 0)) {
+        fail(`\`baggage.${key}\` must be a non-empty string or false`);
+      }
+    }
+  }
+
+  if (value.tenancy !== undefined) {
+    if (!isPlainObject(value.tenancy)) {
+      fail('`tenancy` must be an object');
+    }
+    for (const key of ['enabled', 'required', 'personal', 'trustBaggage'] as const) {
+      if (value.tenancy[key] !== undefined && typeof value.tenancy[key] !== 'boolean') {
+        fail(`\`tenancy.${key}\` must be a boolean`);
+      }
+    }
+    if (value.tenancy.kinds !== undefined) {
+      if (!Array.isArray(value.tenancy.kinds)) {
+        fail('`tenancy.kinds` must be an array of strings');
+      }
+      value.tenancy.kinds.forEach((kind, index) => {
+        if (typeof kind !== 'string' || kind.length === 0) {
+          fail(`\`tenancy.kinds[${index}]\` must be a non-empty string`);
+        }
+      });
+    }
+    if (value.tenancy.label !== undefined && typeof value.tenancy.label !== 'function') {
+      fail('`tenancy.label` must be a function');
+    }
+  }
+
   return config;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function fail(message: string): never {
+  throw new TypeError(`[@adonis-agora/context] Invalid config/context.ts: ${message}`);
 }
 
 /**

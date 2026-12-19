@@ -9,6 +9,11 @@ import {
   resolveBaggageKeys,
 } from './baggage.js';
 import {
+  defineConfig,
+  type ContextConfig as PublicContextConfig,
+  setContextHttpOptions,
+} from './define_config.js';
+import {
   chainOf,
   legacyTenant,
   matchTenant,
@@ -178,6 +183,85 @@ let tenancy: ResolvedTenancy = resolveTenancy(undefined);
 
 /** Label resolver registered at runtime (e.g. by authkit). `tenancy.label` wins over it. */
 let registeredLabeler: TenantLabelResolver | undefined;
+
+/**
+ * Resolver registered by `ContextProvider` at boot: re-reads `config/context.ts`
+ * (through `configProvider.resolve` when it is a config provider). `Context.reload()`
+ * without an argument calls it.
+ */
+export type ContextConfigSource = () => PublicContextConfig | Promise<PublicContextConfig>;
+
+let configSource: ContextConfigSource | undefined;
+
+/** Serializes overlapping reloads so two resolutions never race to swap state. */
+let reloadQueue: Promise<void> = Promise.resolve();
+
+/**
+ * Register the `config/context.ts` resolver used by `Context.reload()` without an
+ * argument. Called by {@link ContextProvider} at boot; `undefined` clears it.
+ */
+export function setContextConfigSource(source: ContextConfigSource | undefined): void {
+  configSource = source;
+}
+
+/**
+ * Build the next cross-boundary state without mutating the live singleton. Kept
+ * separate from the swap so a reload validates/builds everything before the
+ * previous config is replaced.
+ */
+function buildContextState(next: PublicContextConfig): {
+  config: ContextConfig;
+  tenancy: ResolvedTenancy;
+} {
+  const replacement: ContextConfig = {};
+  if (next.carrier !== undefined) {
+    replacement.carrier = next.carrier;
+  }
+  if (next.serialize !== undefined) {
+    replacement.serialize = next.serialize;
+  }
+  if (next.deserialize !== undefined) {
+    replacement.deserialize = next.deserialize;
+  }
+  if (next.baggage !== undefined) {
+    replacement.baggage = next.baggage;
+  }
+  if (next.enrichers !== undefined) {
+    replacement.enrichers = next.enrichers;
+  }
+  if (next.tenancy !== undefined) {
+    replacement.tenancy = next.tenancy;
+  }
+  return { config: replacement, tenancy: resolveTenancy(replacement.tenancy) };
+}
+
+/**
+ * Resolve, validate and swap a `config/context.ts` config. Overlapping calls are
+ * serialized; a throw from the source or from `defineConfig` leaves the previous
+ * config (both the cross-boundary config and the middleware's HTTP options) intact.
+ */
+async function performReload(nextConfig?: PublicContextConfig): Promise<PublicContextConfig> {
+  let input = nextConfig;
+  if (input === undefined) {
+    if (!configSource) {
+      throw new Error(
+        '[@adonis-agora/context] reload() without a config needs the ContextProvider booted (config/context.ts as a config provider). Register the provider, or call Context.reload(config).',
+      );
+    }
+    input = await configSource();
+  }
+
+  const defined = defineConfig((input ?? {}) as PublicContextConfig);
+  const nextState = buildContextState(defined);
+
+  // Everything resolved and validated: swap both halves of the live config in
+  // one synchronous turn, on the same module-level singleton.
+  config = nextState.config;
+  tenancy = nextState.tenancy;
+  configured = true;
+  setContextHttpOptions(defined);
+  return defined;
+}
 
 function configsConflict(a: ContextConfig, b: ContextConfig): boolean {
   const carrierA = JSON.stringify(a.carrier);
@@ -880,31 +964,15 @@ export const Context = {
    * start from defaults. See DESIGN §4.1 level 4.
    */
   configure(next: ContextConfig): void {
+    // Validate the shape (same checks defineConfig runs for the provider/reload).
+    const defined = defineConfig(next as PublicContextConfig);
     // Treat each forRoot's options as the COMPLETE config (replace, not merge),
     // so a mixed serialize-from-A / deserialize-from-B pair is impossible. Only
     // the carrier/serialize/deserialize keys are carried over; everything else
     // is dropped on purpose.
-    const replacement: ContextConfig = {};
-    if (next.carrier !== undefined) {
-      replacement.carrier = next.carrier;
-    }
-    if (next.serialize !== undefined) {
-      replacement.serialize = next.serialize;
-    }
-    if (next.deserialize !== undefined) {
-      replacement.deserialize = next.deserialize;
-    }
-    if (next.baggage !== undefined) {
-      replacement.baggage = next.baggage;
-    }
-    if (next.enrichers !== undefined) {
-      replacement.enrichers = next.enrichers;
-    }
-    if (next.tenancy !== undefined) {
-      replacement.tenancy = next.tenancy;
-    }
+    const nextState = buildContextState(defined);
 
-    if (configured && configsConflict(config, replacement)) {
+    if (configured && configsConflict(config, nextState.config)) {
       console.warn(
         '[@adonis-agora/context] Context.configure() called a second time with a ' +
           'different config. The config is process-global and is replaced ' +
@@ -913,9 +981,40 @@ export const Context = {
       );
     }
 
-    config = replacement;
-    tenancy = resolveTenancy(replacement.tenancy);
+    config = nextState.config;
+    tenancy = nextState.tenancy;
     configured = true;
+  },
+
+  /**
+   * Reload the context config in place, keeping the same singleton (`Context`
+   * is a plain module-level object, so every holder sees the new values).
+   *
+   * - Without an argument: re-resolves `config/context.ts` through the source
+   *   registered by `ContextProvider` (a plain config object, or a
+   *   `configProvider` from `@adonisjs/core` resolved again).
+   * - With a config: validates and applies it directly.
+   *
+   * The next config is validated by `defineConfig` before anything is swapped.
+   * If resolving or validating fails this throws and the previous config keeps
+   * working. Swapping updates both the cross-boundary config used by
+   * `Context.serialize()`/`deserialize()`/baggage/tenancy/enrichers and the HTTP
+   * population options read by `ContextMiddleware` on the next request. Requests
+   * already in flight keep the options they started with.
+   *
+   * Every field of `config/context.ts` is reloadable; there are no config-driven
+   * boot-only resources or routes to rebuild/remount.
+   */
+  reload(nextConfig?: PublicContextConfig): Promise<PublicContextConfig> {
+    const run = reloadQueue.then(
+      () => performReload(nextConfig),
+      () => performReload(nextConfig),
+    );
+    reloadQueue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
   },
 
   /** Reset the singleton config to its defaults. Primarily for tests. */
@@ -924,6 +1023,7 @@ export const Context = {
     tenancy = resolveTenancy(undefined);
     registeredLabeler = undefined;
     configured = false;
+    configSource = undefined;
     warnedUntrustedBaggage = false;
     warnedVerifierErrorInProduction = false;
   },

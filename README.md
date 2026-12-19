@@ -46,6 +46,66 @@ return Context.deserialize(this.payload.__ctx, () => this.send(this.payload))
 See [`DESIGN.md`](./DESIGN.md) for the full contract (customization levels,
 cross-boundary semantics, W3C baggage).
 
+## Live config reload (no redeploy)
+
+`config/context.ts` can stay a plain config object, or export a `configProvider` from
+`@adonisjs/core` so its values are resolved from another source (a config server,
+`@adonis-agora/config`) at boot and again on every reload:
+
+```ts
+// config/context.ts
+import { configProvider } from '@adonisjs/core'
+import { defineConfig } from '@adonis-agora/context'
+import config from '@adonis-agora/config/services/main'
+
+export default configProvider.create(async () =>
+  defineConfig({
+    traceHeader: config.context.traceHeader ?? 'traceparent',
+    carrier: config.context.carrier,
+    tenancy: config.context.tenancy,
+  })
+)
+```
+
+The singleton is `Context` itself (the package's public entry point — there is no
+container binding to make). Call `Context.reload()`:
+
+- **Without arguments** it re-resolves the stored `config/context.ts` source (runs
+  the `configProvider` again, then validates with `defineConfig`).
+- **With a config** (`Context.reload(nextConfig)`) it validates and applies that
+  config directly. The stored source is unchanged, so a later `Context.reload()`
+  goes back to `config/context.ts`.
+
+Validation and the next state are built before anything is swapped; the swap is
+synchronous and atomic on the same singleton. An invalid config, a throwing
+`configProvider`, or a malformed field throws and the previous configuration keeps
+working. Both halves of the config move together: the cross-boundary options
+(`carrier`, `serialize`, `deserialize`, `baggage`, `enrichers`, `tenancy`) and the
+HTTP population options (`traceHeader`, `traceId`, `initialize`, `enrichers`) read
+by `ContextMiddleware` on the next request. Requests already in flight keep the
+population options they started with.
+
+Wire it to the config server's change events in a provider:
+
+```ts
+import config from '@adonis-agora/config/services/main'
+import { Context } from '@adonis-agora/context'
+
+config.onChange('context.*', () => {
+  void Context.reload().catch((error) => {
+    logger.warn({ err: error }, 'invalid context config; keeping the previous one')
+  })
+})
+```
+
+There are no config-dependent resources to close or rebuild: everything in
+`config/context.ts` is reloadable, and overlapping reloads are serialized. Boot-time
+wiring outside the config file — the middleware registration in `start/kernel.ts`
+and the optional diagnostics bridge — is not remounted by a reload but is not
+configured by `config/context.ts` either. `Context.reload()` without an argument
+requires `ContextProvider` to have booted (which registers the source); without it,
+pass a config or use `Context.configure()` for the cross-boundary subset by hand.
+
 ## Packages
 
 | Entry point | What |
