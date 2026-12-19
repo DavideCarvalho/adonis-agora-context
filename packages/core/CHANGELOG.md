@@ -1,5 +1,11 @@
 # @adonis-agora/context
 
+## 1.1.0
+
+### Minor Changes
+
+- [#224](https://github.com/DavideCarvalho/adonis-agora-context/pull/224) [`452baed`](https://github.com/DavideCarvalho/adonis-agora-context/commit/452baed575b49341e63d32f5c01d2065bfbf6637) Thanks [@DavideCarvalho](https://github.com/DavideCarvalho)! - Support `configProvider` resolution and live config reload on the main singleton (`reload(nextConfig?)`), with validation, atomic swap, rollback to the previous config on failure, and boot-only field guards.
+
 ## 1.0.1
 
 ### Patch Changes
