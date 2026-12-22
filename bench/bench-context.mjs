@@ -186,6 +186,22 @@ scenario(
 );
 
 scenario(
+  'accessors.tenantChain',
+  () => {
+    Context.run(activeStore, () => Context.tenantChain());
+  },
+  1_600_000,
+);
+
+scenario(
+  'accessors.tenants',
+  () => {
+    Context.run(activeStore, () => Context.tenants());
+  },
+  1_600_000,
+);
+
+scenario(
   'accessors.requireTenant',
   () => {
     Context.run(activeStore, () => Context.requireTenant());

@@ -210,10 +210,17 @@ export function legacyTenant(id: string): TenantRef {
   return { id, kind: 'unknown', source: 'legacy' };
 }
 
-/** The active path of a ref, outermost first (a flat tenant is a chain of one). */
+/**
+ * The active path of a ref, outermost first (a flat tenant is a chain of one).
+ *
+ * 2.x: returns the ref's stored `chain` array directly (no defensive copy) so
+ * tenant matching and `tenantChain()` do not clone every level on each call.
+ * Callers must treat the returned array as read-only; clone it if you need to
+ * mutate it.
+ */
 export function chainOf(ref: TenantRef): TenantLevel[] {
   if (ref.chain !== undefined && ref.chain.length > 0) {
-    return ref.chain.map(cleanLevel);
+    return ref.chain;
   }
   return [cleanLevel(ref)];
 }
@@ -250,23 +257,24 @@ export function matchTenantRef(
   needChain = true,
 ): { tenant: TenantRef; chain?: TenantLevel[] } | undefined {
   if (family !== undefined && ref.family !== family) return undefined;
+  const storedChain = ref.chain;
+  const chain = storedChain !== undefined && storedChain.length > 0 ? storedChain : undefined;
   if (kinds === undefined) {
-    return needChain ? { tenant: ref, chain: chainOf(ref) } : { tenant: ref };
+    if (!needChain) return { tenant: ref };
+    return { tenant: ref, chain: chain ?? [cleanLevel(ref)] };
   }
-  // Walk the raw chain first so a non-match allocates nothing; only copy the
-  // cleaned levels once a kind actually matches.
-  const rawChain = ref.chain;
-  const rawLength = rawChain !== undefined && rawChain.length > 0 ? rawChain.length : 1;
-  for (let i = rawLength - 1; i >= 0; i--) {
-    const rawLevel = rawChain !== undefined && rawChain.length > 0 ? rawChain[i] : ref;
-    const level = rawLevel as TenantLevel;
+  if (chain === undefined) {
+    if (!kinds.includes(ref.kind || 'unknown')) return undefined;
+    return needChain ? { tenant: ref, chain: [cleanLevel(ref)] } : { tenant: ref };
+  }
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const level = chain[i] as TenantLevel;
     if (!kinds.includes(level.kind || 'unknown')) continue;
-    if (i === rawLength - 1) {
-      return needChain ? { tenant: ref, chain: chainOf(ref) } : { tenant: ref };
+    if (i === chain.length - 1) {
+      return needChain ? { tenant: ref, chain } : { tenant: ref };
     }
-    const chain = chainOf(ref);
     const cut = chain.slice(0, i + 1);
-    const tenant: TenantRef = { ...(chain[i] as TenantLevel), source: ref.source };
+    const tenant: TenantRef = { ...level, source: ref.source };
     if (ref.family !== undefined) tenant.family = ref.family;
     if (cut.length > 1) tenant.chain = cut;
     return { tenant, chain: cut };
