@@ -1,5 +1,11 @@
 # @adonis-agora/context
 
+## 1.1.1
+
+### Patch Changes
+
+- [#232](https://github.com/DavideCarvalho/adonis-agora-context/pull/232) [`e5d5810`](https://github.com/DavideCarvalho/adonis-agora-context/commit/e5d5810b12fbdaa8c760dc1b8afa9f80b4d9645b) Thanks [@DavideCarvalho](https://github.com/DavideCarvalho)! - Speed up hot-path context operations: cache resolved baggage keys on config swap, avoid allocations in tenant matching, `tenantId()`, `toBaggage`/`fromBaggage`, and resolve the active store once per `contextWriter.set()` patch.
+
 ## 1.1.0
 
 ### Minor Changes
