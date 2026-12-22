@@ -2,6 +2,7 @@ import {
   Context,
   type ContextStore,
   ensureTraceId,
+  setContextField,
   syncTenantFields,
   type UserRef,
 } from './context.js';
@@ -38,19 +39,44 @@ export interface ContextWriter {
 /** Default writer: a thin facade over the singleton {@link Context}. */
 export const contextWriter: ContextWriter = {
   set(patch: ContextSetPatch): void {
-    for (const key of Object.keys(patch)) {
+    const keys = Object.keys(patch);
+    if (keys.length === 0) {
+      return;
+    }
+    const store = Context.get();
+    if (store === undefined) {
+      // No active context: fall through to Context.set so the one-shot
+      // out-of-context warning fires (and the write stays a no-op).
+      for (const key of keys) {
+        if (key === 'tenant') {
+          try {
+            Context.set('tenant', patch.tenant as ContextStore['tenant']);
+          } catch {
+            // ignored on purpose
+          }
+          continue;
+        }
+        Context.set(key as keyof ContextStore, patch[key] as ContextStore[keyof ContextStore]);
+      }
+      return;
+    }
+    for (const key of keys) {
       if (key === 'tenant') {
         // This slot never throws: a malformed tenant from another lib is dropped.
         try {
-          Context.set('tenant', patch.tenant as ContextStore['tenant']);
+          setContextField(store, 'tenant', patch.tenant as ContextStore['tenant']);
         } catch {
           // ignored on purpose
         }
         continue;
       }
-      // Reuse Context.set so the active-store lookup + out-of-context no-op live
-      // in one place. The cast bridges the open-ended patch to the keyed setter.
-      Context.set(key as keyof ContextStore, patch[key] as ContextStore[keyof ContextStore]);
+      // Apply directly to the store resolved once above, with the same
+      // semantics as Context.set for each field.
+      setContextField(
+        store,
+        key as keyof ContextStore,
+        patch[key] as ContextStore[keyof ContextStore],
+      );
     }
   },
 };

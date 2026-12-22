@@ -24,6 +24,25 @@ describe('contextWriter', () => {
     expect(contextAccessor.get()).toBeUndefined();
   });
 
+  it('applies keys in patch order and isolates a malformed tenant', () => {
+    Context.run({ traceId: 't3' }, () => {
+      contextWriter.set({ tenant: { id: 'org', kind: 'org' }, tenantId: 'other' });
+      expect(contextAccessor.tenantId()).toBe('other');
+      expect(contextAccessor.tenant()).toEqual({
+        id: 'other',
+        kind: 'unknown',
+        source: 'legacy',
+      });
+    });
+    Context.run({ traceId: 't4' }, () => {
+      contextWriter.set({
+        tenant: { id: '' } as unknown as { id: string; kind: string },
+        tenantId: 'acme',
+      });
+      expect(contextAccessor.tenantId()).toBe('acme');
+    });
+  });
+
   it('publishes itself on the @agora/context:set global slot', () => {
     // Other Agora libs read this slot structurally (no import). Importing the
     // package must wire it, and the slot must be the callable writer.

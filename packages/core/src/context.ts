@@ -6,6 +6,7 @@ import {
   decodeUserRef,
   encodeBaggage,
   encodeUserRef,
+  type ResolvedBaggageKeys,
   resolveBaggageKeys,
 } from './baggage.js';
 import {
@@ -16,7 +17,7 @@ import {
 import {
   chainOf,
   legacyTenant,
-  matchTenant,
+  matchTenantRef,
   type ResolvedTenancy,
   resolveTenancy,
   type SetTenantOptions,
@@ -181,6 +182,9 @@ let configured = false;
 /** {@link ContextConfig.tenancy} with defaults applied. Recomputed on configure. */
 let tenancy: ResolvedTenancy = resolveTenancy(undefined);
 
+/** {@link ContextConfig.baggage} with defaults applied. Recomputed on configure. */
+let baggageKeys: ResolvedBaggageKeys = resolveBaggageKeys(undefined);
+
 /** Label resolver registered at runtime (e.g. by authkit). `tenancy.label` wins over it. */
 let registeredLabeler: TenantLabelResolver | undefined;
 
@@ -258,6 +262,7 @@ async function performReload(nextConfig?: PublicContextConfig): Promise<PublicCo
   // one synchronous turn, on the same module-level singleton.
   config = nextState.config;
   tenancy = nextState.tenancy;
+  baggageKeys = resolveBaggageKeys(config.baggage);
   configured = true;
   setContextHttpOptions(defined);
   return defined;
@@ -466,6 +471,31 @@ function allTenantsOf(store: ContextStore): TenantRef[] {
   return primary === undefined ? [...families] : [primary, ...families];
 }
 
+/**
+ * `matchTenant(allTenantsOf(store), …)` without materializing the flattened
+ * tenant array: check the primary tenant, then each secondary family in order.
+ */
+function matchTenantInStore(
+  store: ContextStore,
+  kinds: string[] | undefined,
+  family: string | undefined,
+  needChain: boolean,
+): { tenant: TenantRef; chain?: TenantLevel[] } | undefined {
+  const primary = primaryTenant(store);
+  if (primary !== undefined) {
+    const match = matchTenantRef(primary, kinds, family, needChain);
+    if (match) return match;
+  }
+  const families = store.tenantFamilies;
+  if (families !== undefined) {
+    for (const ref of families) {
+      const match = matchTenantRef(ref, kinds, family, needChain);
+      if (match) return match;
+    }
+  }
+  return undefined;
+}
+
 /** The tenant fields the carrier always carries once tenancy is enabled. */
 function addTenantToCarrier(store: ContextStore, carrier: ContextCarrier): ContextCarrier {
   if (!tenancy.enabled) {
@@ -523,7 +553,7 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 }
 
 function parseBaggage(header: string | string[] | undefined, traceparent?: string): ParsedBaggage {
-  const keys = resolveBaggageKeys(config.baggage);
+  const keys = baggageKeys;
   const decoded = decodeBaggage(header);
   const traceId =
     (traceparent !== undefined ? extractTraceparent({ traceparent }) : undefined) ??
@@ -637,6 +667,38 @@ function writeTenant(
   }
 }
 
+/**
+ * Apply one `Context.set` field write to an already-resolved store. Internal
+ * helper shared with the context writer so a multi-key patch resolves the
+ * active store once instead of once per key.
+ */
+export function setContextField<K extends keyof ContextStore>(
+  store: ContextStore,
+  key: K,
+  value: ContextStore[K],
+): void {
+  if (key === 'tenant') {
+    // Writing `tenant` keeps `tenantId` in sync (and validates the ref).
+    writeTenant(store, value as TenantInput | undefined, undefined);
+    return;
+  }
+  if (key === 'tenantId') {
+    // A plain id from an older writer: drop a `tenant` that no longer matches,
+    // so `Context.tenant()` reads it back as a `legacy` tenant.
+    if (value === undefined || value === null) {
+      delete store.tenantId;
+      delete store.tenant;
+      return;
+    }
+    store.tenantId = value as string;
+    if (store.tenant !== undefined && store.tenant.id !== value) {
+      delete store.tenant;
+    }
+    return;
+  }
+  store[key] = value;
+}
+
 function defaultSerialize(store: ContextStore): ContextCarrier {
   const fields = config.carrier;
   // Fast path: the default carrier (no `config.carrier` override) is the common
@@ -703,26 +765,7 @@ export const Context = {
   set<K extends keyof ContextStore>(key: K, value: ContextStore[K]): void {
     const store = als.getStore();
     if (store) {
-      if (key === 'tenant') {
-        // Writing `tenant` keeps `tenantId` in sync (and validates the ref).
-        writeTenant(store, value as TenantInput | undefined, undefined);
-        return;
-      }
-      if (key === 'tenantId') {
-        // A plain id from an older writer: drop a `tenant` that no longer matches,
-        // so `Context.tenant()` reads it back as a `legacy` tenant.
-        if (value === undefined || value === null) {
-          delete store.tenantId;
-          delete store.tenant;
-          return;
-        }
-        store.tenantId = value as string;
-        if (store.tenant !== undefined && store.tenant.id !== value) {
-          delete store.tenant;
-        }
-        return;
-      }
-      store[key] = value;
+      setContextField(store, key, value);
       return;
     }
     warnSetOutsideContext(`Context.set(${String(key)}, …)`);
@@ -773,7 +816,16 @@ export const Context = {
     if (store.tenantId !== undefined) {
       return store.tenantId;
     }
-    return primaryTenant(store)?.id;
+    // Mirror `primaryTenant(store)?.id` without allocating a legacy ref just
+    // to read its id.
+    const ref = store.tenant;
+    if (ref !== undefined) {
+      return ref.id;
+    }
+    if (tenancy.enabled && tenancy.personal && store.userRef !== undefined) {
+      return String(store.userRef.id);
+    }
+    return undefined;
   },
 
   /**
@@ -877,13 +929,9 @@ export const Context = {
     if (store.tenantScope === 'all') {
       return ALL_FILTER;
     }
-    const match = matchTenant(
-      allTenantsOf(store),
-      options?.kinds ?? tenancy.kinds,
-      options?.family,
-    );
+    const match = matchTenantInStore(store, options?.kinds ?? tenancy.kinds, options?.family, true);
     if (match) {
-      return { mode: 'tenant', tenant: match.tenant, chain: match.chain };
+      return { mode: 'tenant', tenant: match.tenant, chain: match.chain as TenantLevel[] };
     }
     if (options?.required ?? (tenancy.enabled && tenancy.required)) {
       throw new TenantRequiredError();
@@ -900,7 +948,7 @@ export const Context = {
     const store = als.getStore();
     const match =
       store && store.tenantScope !== 'all'
-        ? matchTenant(allTenantsOf(store), options?.kinds ?? tenancy.kinds, options?.family)
+        ? matchTenantInStore(store, options?.kinds ?? tenancy.kinds, options?.family, false)
         : undefined;
     if (!match) {
       throw new TenantRequiredError();
@@ -983,6 +1031,7 @@ export const Context = {
 
     config = nextState.config;
     tenancy = nextState.tenancy;
+    baggageKeys = resolveBaggageKeys(config.baggage);
     configured = true;
   },
 
@@ -1021,6 +1070,7 @@ export const Context = {
   resetConfig(): void {
     config = {};
     tenancy = resolveTenancy(undefined);
+    baggageKeys = resolveBaggageKeys(undefined);
     registeredLabeler = undefined;
     configured = false;
     configSource = undefined;
@@ -1079,24 +1129,45 @@ export const Context = {
     if (!store) {
       return undefined;
     }
-    const keys = resolveBaggageKeys(config.baggage);
-    const entries: Record<string, string> = {};
-    if (keys.tenantId !== false && store.tenantId !== undefined) {
-      entries[keys.tenantId] = store.tenantId;
-      const kind = store.tenant?.kind;
-      if (
-        tenancy.enabled &&
-        keys.tenantKind !== false &&
-        kind !== undefined &&
-        kind !== 'unknown'
-      ) {
-        entries[keys.tenantKind] = kind;
-      }
+    const keys = baggageKeys;
+    const tenantKey = keys.tenantId;
+    const kindKey = keys.tenantKind;
+    const userKey = keys.userRef;
+    const tenantId = store.tenantId;
+    const userRef = store.userRef;
+    const hasTenant = tenantKey !== false && tenantId !== undefined;
+    const kind = hasTenant && tenancy.enabled && kindKey !== false ? store.tenant?.kind : undefined;
+    const hasKind = kind !== undefined && kind !== 'unknown';
+    const hasUser = userKey !== false && userRef !== undefined;
+    if (!hasTenant && !hasUser) {
+      return undefined;
     }
-    if (keys.userRef !== false && store.userRef !== undefined) {
-      entries[keys.userRef] = encodeUserRef(store.userRef);
+    // Custom key maps could map two fields onto the same key; the object-based
+    // encoder lets the later field overwrite the earlier one, so keep that path
+    // for colliding keys and hand-roll the common (distinct-key) case.
+    const collision =
+      (hasTenant && hasKind && tenantKey === kindKey) ||
+      (hasUser && ((hasTenant && userKey === tenantKey) || (hasKind && userKey === kindKey)));
+    if (collision) {
+      const entries: Record<string, string> = {};
+      if (hasTenant) entries[tenantKey as string] = tenantId as string;
+      if (hasKind) entries[kindKey as string] = kind as string;
+      if (hasUser) entries[userKey as string] = encodeUserRef(userRef);
+      const header = encodeBaggage(entries);
+      return header === '' ? undefined : header;
     }
-    const header = encodeBaggage(entries);
+    let header = '';
+    if (hasTenant) {
+      header = `${tenantKey}=${encodeURIComponent(tenantId as string)}`;
+    }
+    if (hasKind) {
+      const part = `${kindKey}=${encodeURIComponent(kind as string)}`;
+      header = header === '' ? part : `${header},${part}`;
+    }
+    if (hasUser) {
+      const part = `${userKey}=${encodeURIComponent(encodeUserRef(userRef))}`;
+      header = header === '' ? part : `${header},${part}`;
+    }
     return header === '' ? undefined : header;
   },
 

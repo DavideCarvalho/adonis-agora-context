@@ -51,34 +51,41 @@ export function decodeBaggage(header: string | string[] | undefined): Baggage {
   if (!raw) {
     return out;
   }
-  for (const member of raw.split(',')) {
-    const trimmed = member.trim();
-    if (trimmed === '') {
-      continue;
+  // Scan members by index instead of `raw.split(',')` so a header allocates only
+  // the decoded entries, not one substring per member plus the array.
+  const length = raw.length;
+  let start = 0;
+  while (start <= length) {
+    let end = raw.indexOf(',', start);
+    if (end === -1) {
+      end = length;
     }
-    const eq = trimmed.indexOf('=');
-    if (eq <= 0) {
-      // No `=`, or an empty key (`=value`): not a usable member.
-      continue;
+    const trimmed = raw.slice(start, end).trim();
+    if (trimmed !== '') {
+      const eq = trimmed.indexOf('=');
+      if (eq > 0) {
+        const key = trimmed.slice(0, eq).trim();
+        if (key !== '') {
+          // Drop any `;`-delimited baggage properties; we only carry the value.
+          let value = trimmed.slice(eq + 1);
+          const semi = value.indexOf(';');
+          if (semi !== -1) {
+            value = value.slice(0, semi);
+          }
+          out[key] = safeDecode(value.trim());
+        }
+      }
     }
-    const key = trimmed.slice(0, eq).trim();
-    if (key === '') {
-      continue;
-    }
-    // Drop any `;`-delimited baggage properties; we only carry the value.
-    let value = trimmed.slice(eq + 1);
-    const semi = value.indexOf(';');
-    if (semi !== -1) {
-      value = value.slice(0, semi);
-    }
-    value = value.trim();
-    out[key] = safeDecode(value);
+    start = end + 1;
   }
   return out;
 }
 
 /** `decodeURIComponent` that never throws — returns the raw value on failure. */
 function safeDecode(value: string): string {
+  if (value.indexOf('%') === -1) {
+    return value;
+  }
   try {
     return decodeURIComponent(value);
   } catch {
