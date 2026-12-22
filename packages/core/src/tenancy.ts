@@ -230,23 +230,46 @@ export function matchTenant(
   family: string | undefined,
 ): { tenant: TenantRef; chain: TenantLevel[] } | undefined {
   for (const ref of refs) {
-    if (family !== undefined && ref.family !== family) continue;
+    const match = matchTenantRef(ref, kinds, family);
+    if (match) return match as { tenant: TenantRef; chain: TenantLevel[] };
+  }
+  return undefined;
+}
+
+/**
+ * Match a single tenant ref against `kinds`/`family`. Internal helper shared by
+ * {@link matchTenant} and the context store scan so neither has to flatten the
+ * store's tenants into a fresh array first. `needChain: false` lets callers that
+ * only need the matched tenant (`requireTenant`) skip copying the chain when
+ * the whole ref matched.
+ */
+export function matchTenantRef(
+  ref: TenantRef,
+  kinds: string[] | undefined,
+  family: string | undefined,
+  needChain = true,
+): { tenant: TenantRef; chain?: TenantLevel[] } | undefined {
+  if (family !== undefined && ref.family !== family) return undefined;
+  if (kinds === undefined) {
+    return needChain ? { tenant: ref, chain: chainOf(ref) } : { tenant: ref };
+  }
+  // Walk the raw chain first so a non-match allocates nothing; only copy the
+  // cleaned levels once a kind actually matches.
+  const rawChain = ref.chain;
+  const rawLength = rawChain !== undefined && rawChain.length > 0 ? rawChain.length : 1;
+  for (let i = rawLength - 1; i >= 0; i--) {
+    const rawLevel = rawChain !== undefined && rawChain.length > 0 ? rawChain[i] : ref;
+    const level = rawLevel as TenantLevel;
+    if (!kinds.includes(level.kind || 'unknown')) continue;
+    if (i === rawLength - 1) {
+      return needChain ? { tenant: ref, chain: chainOf(ref) } : { tenant: ref };
+    }
     const chain = chainOf(ref);
-    if (kinds === undefined) {
-      return { tenant: ref, chain };
-    }
-    for (let i = chain.length - 1; i >= 0; i--) {
-      const level = chain[i] as TenantLevel;
-      if (!kinds.includes(level.kind)) continue;
-      if (i === chain.length - 1) {
-        return { tenant: ref, chain };
-      }
-      const cut = chain.slice(0, i + 1);
-      const tenant: TenantRef = { ...level, source: ref.source };
-      if (ref.family !== undefined) tenant.family = ref.family;
-      if (cut.length > 1) tenant.chain = cut;
-      return { tenant, chain: cut };
-    }
+    const cut = chain.slice(0, i + 1);
+    const tenant: TenantRef = { ...(chain[i] as TenantLevel), source: ref.source };
+    if (ref.family !== undefined) tenant.family = ref.family;
+    if (cut.length > 1) tenant.chain = cut;
+    return { tenant, chain: cut };
   }
   return undefined;
 }

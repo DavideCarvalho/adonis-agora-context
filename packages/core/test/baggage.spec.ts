@@ -161,6 +161,31 @@ describe('Context.fromBaggage', () => {
     );
   });
 
+  it('re-resolves baggage keys after configure and resetConfig', () => {
+    Context.configure({ baggage: { tenantId: 'custom.tenant' } });
+    Context.run({ traceId: 'x', tenantId: 'T' }, () => {
+      expect(decodeBaggage(Context.toBaggage())).toEqual({ 'custom.tenant': 'T' });
+    });
+    Context.resetConfig();
+    Context.run({ traceId: 'x', tenantId: 'T' }, () => {
+      expect(decodeBaggage(Context.toBaggage())).toEqual({ tenantId: 'T' });
+    });
+    Context.fromBaggage(
+      encodeBaggage({ tenantId: 'T' }),
+      () => {
+        expect(Context.tenantId()).toBe('T');
+      },
+      { trustIdentity: true },
+    );
+  });
+
+  it('lets a later field overwrite an earlier one when custom baggage keys collide', () => {
+    Context.configure({ baggage: { tenantId: 'shared', userRef: 'shared' } });
+    Context.run({ traceId: 'x', tenantId: 'T', userRef: { type: 'user', id: 7 } }, () => {
+      expect(Context.toBaggage()).toBe('shared=user%3A7');
+    });
+  });
+
   it('a userRef token with no colon is tolerated (treated as id, type "user")', () => {
     Context.fromBaggage(
       encodeBaggage({ userRef: 'bare-id' }),
