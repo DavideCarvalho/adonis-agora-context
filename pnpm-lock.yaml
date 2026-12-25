@@ -187,13 +187,13 @@ importers:
     devDependencies:
       '@adonisjs/auth':
         specifier: 10.1.1
-        version: 10.1.1(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(@adonisjs/lucid@22.5.1(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2))
+        version: 10.1.1(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(@adonisjs/lucid@22.7.0(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2))
       '@adonisjs/lucid':
-        specifier: 22.5.1
-        version: 22.5.1(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2)
+        specifier: 22.7.0
+        version: 22.7.0(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2)
       '@adonisjs/queue':
         specifier: 0.8.0
-        version: 0.8.0(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(@adonisjs/lucid@22.5.1(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2))(knex@3.3.0(supports-color@10.2.2))
+        version: 0.8.0(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(@adonisjs/lucid@22.7.0(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2))(knex@3.3.0(supports-color@10.2.2))
       '@arethetypeswrong/cli':
         specifier: 0.18.6
         version: 0.18.6
@@ -400,8 +400,8 @@ packages:
       pino-pretty:
         optional: true
 
-  '@adonisjs/lucid@22.5.1':
-    resolution: {integrity: sha512-0MLyD8cC3a85XPDKK9TLLnjMH4WLZ5yvXPnkbcrYbGslp0wFyUT8Eln0OFqtx2JyPdeJp8p8u1paUQ868UsZdQ==}
+  '@adonisjs/lucid@22.7.0':
+    resolution: {integrity: sha512-l/J64691ZKvAl7eAeioooAfDkQVDZibe5Mu2RRGKDmxt5J9hLUwATt6TctKLXKLiEM6n4kB0k3NrYnvuQVd0wg==}
     engines: {node: '>=24.0.0'}
     peerDependencies:
       '@adonisjs/assembler': ^8.0.0-next.29 || ^8.0.0
@@ -1768,8 +1768,8 @@ packages:
     resolution: {integrity: sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==}
     engines: {node: '>=6'}
 
-  knex-dynamic-connection@5.1.1:
-    resolution: {integrity: sha512-xtl22O5I8e+G3ie90FfRaiODnYDgLD1erJeaeKVP+zuj4WMNJpgdmhs0qVaeigAJXsthCYA+pjmegXZh4xg2TA==}
+  knex-dynamic-connection@5.1.2:
+    resolution: {integrity: sha512-ivb+t0NJwscWKHMqREusY2YlC5LOtBRUzzwaTECcr8LOBXTxXI1B3KucgAyIWe87XQb22YC5yYAFNhmMYDyO3g==}
     engines: {node: '>=24.0.0'}
 
   knex@3.3.0:
@@ -2598,14 +2598,14 @@ snapshots:
     transitivePeerDependencies:
       - babel-plugin-macros
 
-  '@adonisjs/auth@10.1.1(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(@adonisjs/lucid@22.5.1(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2))':
+  '@adonisjs/auth@10.1.1(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(@adonisjs/lucid@22.7.0(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2))':
     dependencies:
       '@adonisjs/core': 7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1)
       '@adonisjs/presets': 3.0.0(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))
       basic-auth: 2.0.1
     optionalDependencies:
       '@adonisjs/assembler': 8.6.2(typescript@7.1.2)
-      '@adonisjs/lucid': 22.5.1(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2)
+      '@adonisjs/lucid': 22.7.0(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2)
 
   '@adonisjs/bodyparser@11.1.1(@adonisjs/http-server@9.4.1(@adonisjs/application@9.1.1(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/config@6.1.0)(@adonisjs/fold@11.1.1))(@adonisjs/events@10.2.0(@adonisjs/application@9.1.1(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/config@6.1.0)(@adonisjs/fold@11.1.1))(@adonisjs/fold@11.1.1))(@adonisjs/fold@11.1.1)(@adonisjs/logger@7.1.1)(@boringnode/encryption@1.0.1)(youch@4.1.1))(supports-color@10.2.2)':
     dependencies:
@@ -2729,7 +2729,7 @@ snapshots:
       abstract-logging: 2.0.1
       pino: 10.4.0
 
-  '@adonisjs/lucid@22.5.1(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2)':
+  '@adonisjs/lucid@22.7.0(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2)':
     dependencies:
       '@adonisjs/core': 7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1)
       '@adonisjs/presets': 3.0.0(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))
@@ -2743,7 +2743,7 @@ snapshots:
       igniculus: 1.5.0
       kleur: 4.1.5
       knex: 3.3.0(supports-color@10.2.2)
-      knex-dynamic-connection: 5.1.1(supports-color@10.2.2)
+      knex-dynamic-connection: 5.1.2(supports-color@10.2.2)
       pretty-hrtime: 1.0.3
       slash: 5.1.0
       tarn: 3.1.2
@@ -2768,13 +2768,13 @@ snapshots:
     optionalDependencies:
       '@adonisjs/assembler': 8.6.2(typescript@7.1.2)
 
-  '@adonisjs/queue@0.8.0(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(@adonisjs/lucid@22.5.1(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2))(knex@3.3.0(supports-color@10.2.2))':
+  '@adonisjs/queue@0.8.0(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(@adonisjs/lucid@22.7.0(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2))(knex@3.3.0(supports-color@10.2.2))':
     dependencies:
       '@adonisjs/assembler': 8.6.2(typescript@7.1.2)
       '@adonisjs/core': 7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1)
       '@boringnode/queue': 0.10.1(knex@3.3.0(supports-color@10.2.2))
     optionalDependencies:
-      '@adonisjs/lucid': 22.5.1(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2)
+      '@adonisjs/lucid': 22.7.0(@adonisjs/assembler@8.6.2(typescript@7.1.2))(@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@7.1.2))(supports-color@10.2.2)(youch@4.1.1))(luxon@3.7.2)(supports-color@10.2.2)
     transitivePeerDependencies:
       - '@opentelemetry/api'
       - '@opentelemetry/core'
@@ -3815,7 +3815,7 @@ snapshots:
 
   kleur@4.1.5: {}
 
-  knex-dynamic-connection@5.1.1(supports-color@10.2.2):
+  knex-dynamic-connection@5.1.2(supports-color@10.2.2):
     dependencies:
       debug: 4.4.3(supports-color@10.2.2)
       knex: 3.3.0(supports-color@10.2.2)
