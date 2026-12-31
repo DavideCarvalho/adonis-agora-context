@@ -12,13 +12,7 @@ import { Exception } from '@adonisjs/core/exceptions';
  * - `legacy`: only a plain `tenantId` was written (no kind known).
  */
 export type TenantSource =
-  | 'authkit'
-  | 'app'
-  | 'carrier'
-  | 'baggage'
-  | 'personal'
-  | 'legacy'
-  | (string & {});
+  'authkit' | 'app' | 'carrier' | 'baggage' | 'personal' | 'legacy' | (string & {});
 
 /** One level of a tenant hierarchy, e.g. a clinic, or a unit inside it. */
 export interface TenantLevel {
